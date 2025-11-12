@@ -38,7 +38,7 @@ class HelpRequest(Base):
     timeout_at = Column(DateTime, nullable=False)
     supervisor_response = Column(Text, nullable=True)
     resolved_at = Column(DateTime, nullable=True)
-
+    answer_delivered = Column(Boolean, default=False)  # Track if answer was delivered to customer during call
     def __repr__(self):
         return f"<HelpRequest(id={self.id}, status={self.status})>"
 
@@ -54,6 +54,7 @@ class HelpRequest(Base):
             "timeout_at": self.timeout_at.isoformat() if self.timeout_at else None,
             "supervisor_response": self.supervisor_response,
             "resolved_at": self.resolved_at.isoformat() if self.resolved_at else None,
+            "answer_delivered": self.answer_delivered,
         }
 
 

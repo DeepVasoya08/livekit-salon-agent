@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sys
 from pathlib import Path
@@ -31,7 +32,11 @@ from appointments import (
     update_appointment,
 )
 from datetime import datetime, timedelta
-from help_request import create_help_request
+from help_request import (
+    create_help_request,
+    get_resolved_requests_for_session,
+    mark_answer_delivered,
+)
 from knowledge_base import search_knowledge
 from models import init_db
 
@@ -628,6 +633,72 @@ async def entrypoint(ctx: JobContext):
             noise_cancellation=noise_cancellation.BVC(),
         ),
     )
+
+    # Background task to check for resolved help requests and deliver answers in real-time
+    async def check_resolved_requests():
+        """Periodically check for resolved help requests and deliver answers to customer."""
+        import asyncio
+        while True:
+            try:
+                await asyncio.sleep(2)  # Check every 2 seconds
+                
+                # Get resolved requests that haven't been delivered yet
+                resolved_requests = get_resolved_requests_for_session(
+                    customer_session_id=customer_session_id,
+                    delivered=False,
+                )
+                
+                for request in resolved_requests:
+                    if request.supervisor_response:
+                        logger.info(
+                            f"Found resolved request {request.id} for session {customer_session_id}. "
+                            f"Delivering answer to customer."
+                        )
+                        
+                        # Deliver the answer to the customer via the agent
+                        try:
+                            # Create a message that the agent will speak to the customer
+                            answer_message = (
+                                f"Great news! I just received an answer from my supervisor about your question. "
+                                f"{request.supervisor_response} "
+                                f"Is there anything else I can help you with?"
+                            )
+                            
+                            # Use session.say() to make the agent speak the answer directly
+                            # This uses the configured TTS to synthesize and play the speech
+                            await session.say(answer_message, allow_interruptions=True)
+                            
+                            # Mark as delivered
+                            mark_answer_delivered(request.id)
+                            logger.info(f"Successfully delivered answer for request {request.id}")
+                            
+                        except Exception as e:
+                            logger.error(
+                                f"Error delivering answer for request {request.id}: {e}",
+                                exc_info=True,
+                            )
+                            # Try to mark as delivered anyway to avoid repeated attempts
+                            mark_answer_delivered(request.id)
+                            
+            except asyncio.CancelledError:
+                logger.info("Resolved requests checker cancelled")
+                break
+            except Exception as e:
+                logger.error(f"Error in resolved requests checker: {e}", exc_info=True)
+                await asyncio.sleep(2)  # Wait before retrying
+    
+    # Start the background task
+    resolved_requests_task = asyncio.create_task(check_resolved_requests())
+    
+    # Clean up task on shutdown
+    async def cleanup():
+        resolved_requests_task.cancel()
+        try:
+            await resolved_requests_task
+        except asyncio.CancelledError:
+            pass
+    
+    ctx.add_shutdown_callback(cleanup)
 
     # Join the room and connect to the user
     await ctx.connect()

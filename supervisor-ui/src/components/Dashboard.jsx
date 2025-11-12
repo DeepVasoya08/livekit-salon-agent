@@ -73,6 +73,11 @@ function Dashboard({ onRequestSelect }) {
                     </span>
                   )}
                 </p>
+                {request.customer_session_id && (
+                  <p className="live-call-indicator" style={{ color: '#4CAF50', fontWeight: 'bold' }}>
+                    🟢 Active Call - Answer will be delivered in real-time
+                  </p>
+                )}
                 <p className="time">
                   Time remaining: {getTimeRemaining(request.timeout_at)}
                 </p>

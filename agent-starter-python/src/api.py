@@ -28,6 +28,7 @@ from help_request import (
     check_timeouts,
     get_pending_requests,
     get_request,
+    get_resolved_requests_for_session,
     resolve_request,
 )
 from knowledge_base import (
@@ -162,6 +163,27 @@ async def get_request_by_id(request_id: str):
     except Exception as e:
         logger.error(f"Error fetching request {request_id}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Internal server error while fetching request")
+
+@app.get("/api/requests/session/{session_id}/resolved")
+async def get_resolved_for_session(session_id: str, delivered: Optional[bool] = None):
+    """Get resolved help requests for a specific session.
+    
+    Args:
+        session_id: The customer session/room ID
+        delivered: If True, only get delivered requests. If False, only get undelivered. If None, get all.
+    """
+    try:
+        if delivered is None:
+            # Get both delivered and undelivered
+            delivered_requests = get_resolved_requests_for_session(session_id, delivered=True)
+            undelivered_requests = get_resolved_requests_for_session(session_id, delivered=False)
+            all_requests = delivered_requests + undelivered_requests
+        else:
+            all_requests = get_resolved_requests_for_session(session_id, delivered=delivered)
+        return [req.to_dict() for req in all_requests]
+    except Exception as e:
+        logger.error(f"Error fetching resolved requests for session {session_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error while fetching resolved requests")
 
 @app.post("/api/requests/{request_id}/resolve")
 async def resolve_request_by_id(request_id: str, data: ResolveRequest):

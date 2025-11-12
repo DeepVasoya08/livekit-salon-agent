@@ -86,6 +86,52 @@ def get_request(request_id: str) -> Optional[HelpRequest]:
     finally:
         db.close()
 
+def get_resolved_requests_for_session(
+    customer_session_id: str,
+    delivered: bool = False,
+) -> list[HelpRequest]:
+    """Get resolved help requests for a specific session that haven't been delivered yet.
+    
+    Args:
+        customer_session_id: The session/room ID to get requests for
+        delivered: If False, only get requests that haven't been delivered yet
+    """
+    db: Session = SessionLocal()
+    try:
+        query = db.query(HelpRequest).filter(
+            HelpRequest.customer_session_id == customer_session_id,
+            HelpRequest.status == RequestStatus.RESOLVED.value,
+            HelpRequest.supervisor_response.isnot(None),
+        )
+        if not delivered:
+            query = query.filter(HelpRequest.answer_delivered == False)
+        requests = query.order_by(HelpRequest.resolved_at.asc()).all()
+        return requests
+    except Exception as e:
+        logger.error(f"Error fetching resolved requests for session: {e}", exc_info=True)
+        return []
+    finally:
+        db.close()
+
+def mark_answer_delivered(request_id: str) -> bool:
+    """Mark a help request's answer as delivered to the customer during the call."""
+    db: Session = SessionLocal()
+    try:
+        request = db.query(HelpRequest).filter(HelpRequest.id == request_id).first()
+        if not request:
+            logger.error(f"Request {request_id} not found")
+            return False
+        request.answer_delivered = True
+        db.commit()
+        logger.info(f"Marked request {request_id} answer as delivered")
+        return True
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error marking answer as delivered: {e}", exc_info=True)
+        return False
+    finally:
+        db.close()
+
 def resolve_request(request_id: str, supervisor_response: str) -> Optional[HelpRequest]:
     if not supervisor_response or not supervisor_response.strip():
         logger.warning(f"Empty supervisor response for request {request_id}")

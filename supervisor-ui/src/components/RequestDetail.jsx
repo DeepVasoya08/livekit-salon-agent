@@ -94,6 +94,11 @@ function RequestDetail({ requestId, onBack }) {
           <h3>Customer Information</h3>
           <p>Name: {request.customer_name || "Unknown"}</p>
           <p>Session ID: {request.customer_session_id || "N/A"}</p>
+          {request.customer_session_id && (
+            <p style={{ color: '#4CAF50', fontWeight: 'bold' }}>
+              🟢 Active Call - Your answer will be delivered to the customer in real-time during this call
+            </p>
+          )}
           <p>Created: {new Date(request.created_at).toLocaleString()}</p>
           {request.timeout_at && (
             <p>
