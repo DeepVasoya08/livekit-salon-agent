@@ -79,4 +79,16 @@ This script will:
 - Voice-based appointment booking and rescheduling
 - Knowledge base management
 - Help request escalation to supervisors
+- **Real-time answer delivery**: When supervisors resolve help requests, answers are automatically delivered to customers during their active call session
 - Appointment management dashboard
+
+## Real-time Issue Resolution
+
+The system includes a background task that continuously monitors for resolved help requests and delivers supervisor answers to customers in real-time during their call:
+
+- **Automatic Detection**: The agent checks every 2 seconds for resolved requests that haven't been delivered yet
+- **Real-time Delivery**: When a supervisor resolves a request, the agent immediately speaks the answer to the customer using TTS
+- **Seamless Integration**: Answers are delivered naturally during the conversation without interrupting the flow
+- **Delivery Tracking**: Each answer is marked as delivered to prevent duplicate notifications
+
+This ensures customers receive immediate responses from supervisors without needing to wait for the call to end or check external channels.
